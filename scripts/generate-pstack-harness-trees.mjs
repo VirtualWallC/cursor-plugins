@@ -134,7 +134,11 @@ function render() {
     if (wrap) files.get(path).bytes = Buffer.from(text.replace(/^(# .*)\n+/m, `$1\n\n${line}\n\n`));
   }
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
-  for (const manifest of MANIFESTS) files.set(manifest, file(join(PSTACK, "plugin.json")));
+  // APM (0.37+) treats a manifest with `$schema` as an Agent Plugins package and registers it
+  // natively only with Copilot; without it, APM registers the tree as a native Claude plugin.
+  const { $schema, ...manifest } = JSON.parse(readFileSync(join(PSTACK, "plugin.json"), "utf8"));
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
+  for (const path of MANIFESTS) files.set(path, { bytes: manifestBytes, executable: false });
   for (const [path, entry] of files) {
     if (!path.endsWith(".md")) continue;
     const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {
